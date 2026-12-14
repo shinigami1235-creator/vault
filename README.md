@@ -5,7 +5,7 @@ Android app that keeps private files out of the gallery and file manager. Files 
 - Unlock with a pattern of its own, your fingerprint or the master password if you forget the pattern.
 - Add files with Add or by sharing them to Vault from any app. Vault can then remove the originals.
 - Tap a file to open it in the default app. Hold a file to open it with another app, rename it, save a copy out or delete it.
-- Locks the moment you minimize it, switch apps or turn the screen off, and hides its screen. Screenshots of it come out blank.
+- Locks the moment you minimize it, switch apps or turn the screen off and hides its screen. Screenshots of it come out blank.
 - Checks this repo's releases for updates.
 
 ## Building

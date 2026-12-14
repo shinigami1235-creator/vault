@@ -1,1 +1,1 @@
-Locks the moment you minimize Vault, switch apps or turn the screen off, and hides its screen until you unlock again.
+Locks the moment you minimize Vault, switch apps or turn the screen off and hides its screen until you unlock again.
