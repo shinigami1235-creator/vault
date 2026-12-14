@@ -1,0 +1,1 @@
+First version: own pattern, fingerprint, master password, encrypted files that open in your usual apps, updates from GitHub.

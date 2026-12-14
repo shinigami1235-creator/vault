@@ -1,0 +1,28 @@
+name: Publish release
+
+# The APK is built and signed outside GitHub, since the signing key never leaves Gid's laptop.
+# Pushing a new release/vault.apk with a higher release/version.txt publishes it here,
+# and the app on the phone offers it as an update.
+on:
+  push:
+    branches: [main]
+    paths: [release/vault.apk, release/version.txt]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          CODE=$(tr -dc '0-9' < release/version.txt)
+          if gh release view "v$CODE" >/dev/null 2>&1; then
+            echo "v$CODE is already published"; exit 0
+          fi
+          NOTES=$(cat release/notes.txt 2>/dev/null || echo "Version 1.$CODE")
+          gh release create "v$CODE" release/vault.apk --title "Version 1.$CODE" --notes "$NOTES" --latest
