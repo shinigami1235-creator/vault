@@ -1,1 +1,1 @@
-Videos, audio and photos now open inside Vault. Swipe for the next file. Leaving Vault pauses playback and its preview in the recent apps list is black.
+Video controls: slide left or right to rewind or skip ahead, slide up or down on the right side for volume and on the left side for brightness. Next and previous video are on the play bar.

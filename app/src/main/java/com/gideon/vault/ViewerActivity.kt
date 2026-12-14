@@ -10,7 +10,6 @@ import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.Surface
@@ -203,19 +202,8 @@ class ViewerActivity : Activity() {
         })
         mc.setAnchorView(root)
 
-        val swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(ev: MotionEvent) = true
-            override fun onSingleTapConfirmed(ev: MotionEvent): Boolean {
-                if (mc.isShowing) mc.hide() else mc.show(4000)
-                toggleTitle()
-                return true
-            }
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-                if (abs(vx) > abs(vy) * 1.5f && abs(vx) > 800) go(if (vx < 0) 1 else -1)
-                return true
-            }
-        })
-        root.setOnTouchListener { _, ev -> swipe.onTouchEvent(ev) }
+        mc.setPrevNextListeners({ go(1) }, { go(-1) })
+        root.setOnTouchListener(MediaGestures(mp, mc))
 
         mp.setDataSource(Source(r))
         mp.setOnVideoSizeChangedListener { _, w, h -> fit(texture, w, h) }
@@ -243,6 +231,114 @@ class ViewerActivity : Activity() {
             root.addView(Ui.text(this, e.name, 18f).apply { gravity = Gravity.CENTER; setPadding(60, 0, 60, 0) },
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             mp.prepareAsync()
+        }
+    }
+
+    private val hint by lazy {
+        Ui.text(this, "", 20f, Ui.TEXT, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(40, 24, 40, 24)
+            background = Ui.rounded(0xAA000000.toInt(), 24f)
+            visibility = View.GONE
+        }
+    }
+    private val hideHint = Runnable { hint.visibility = View.GONE }
+
+    private fun showHint(s: String) {
+        if (hint.parent !== root) {
+            (hint.parent as? ViewGroup)?.removeView(hint)
+            root.addView(hint, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        }
+        hint.text = s
+        hint.visibility = View.VISIBLE
+        hint.bringToFront()
+        main.removeCallbacks(hideHint)
+    }
+
+    private fun time(ms: Int): String {
+        val s = maxOf(0, ms) / 1000
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
+
+    /**
+     * Slide sideways to seek, slide up or down on the right half for volume and on the left half for brightness.
+     * A tap shows the play bar.
+     */
+    private inner class MediaGestures(private val mp: MediaPlayer, private val mc: MediaController) : View.OnTouchListener {
+        private val slop = android.view.ViewConfiguration.get(this@ViewerActivity).scaledTouchSlop * 2
+        private val audio = getSystemService(android.media.AudioManager::class.java)
+        private val maxVol = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+        private var mode = 0 // 0 none, 1 seek, 2 volume, 3 brightness
+        private var x0 = 0f
+        private var y0 = 0f
+        private var startPos = 0
+        private var target = 0
+        private var startVol = 0
+        private var startBright = 0.5f
+        private var lastSeek = 0L
+
+        private fun currentBrightness(): Float {
+            val b = window.attributes.screenBrightness
+            if (b >= 0) return b
+            return runCatching { android.provider.Settings.System.getInt(contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f }.getOrDefault(0.5f)
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    mode = 0; x0 = e.x; y0 = e.y
+                    startPos = runCatching { mp.currentPosition }.getOrDefault(0)
+                    startVol = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                    startBright = currentBrightness()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.x - x0
+                    val dy = e.y - y0
+                    if (mode == 0 && (abs(dx) > slop || abs(dy) > slop)) {
+                        mode = if (abs(dx) > abs(dy)) 1 else if (x0 > v.width / 2) 2 else 3
+                        mc.hide()
+                    }
+                    when (mode) {
+                        1 -> {
+                            val duration = runCatching { mp.duration }.getOrDefault(0)
+                            if (duration <= 0) return true
+                            // the full width of the screen covers 90 seconds, or the whole file when it's shorter
+                            val span = minOf(duration, 90_000)
+                            target = (startPos + dx / v.width * span).toInt().coerceIn(0, duration)
+                            val diff = (target - startPos) / 1000
+                            showHint("${time(target)} / ${time(duration)}\n${if (diff >= 0) "+" else "-"}${abs(diff)} s")
+                            val now = android.os.SystemClock.uptimeMillis()
+                            if (now - lastSeek > 200) {
+                                lastSeek = now
+                                runCatching { mp.seekTo(target.toLong(), MediaPlayer.SEEK_PREVIOUS_SYNC) }
+                            }
+                        }
+                        2 -> {
+                            val vol = (startVol - dy / v.height * maxVol * 1.5f).toInt().coerceIn(0, maxVol)
+                            audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, vol, 0)
+                            showHint("Volume ${vol * 100 / maxOf(1, maxVol)}%")
+                        }
+                        3 -> {
+                            val b = (startBright - dy / v.height * 1.5f).coerceIn(0.01f, 1f)
+                            window.attributes = window.attributes.apply { screenBrightness = b }
+                            showHint("Brightness ${(b * 100).toInt()}%")
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    when (mode) {
+                        0 -> if (e.actionMasked == MotionEvent.ACTION_UP) {
+                            if (mc.isShowing) mc.hide() else mc.show(4000)
+                            toggleTitle()
+                        }
+                        1 -> runCatching { mp.seekTo(target.toLong(), MediaPlayer.SEEK_CLOSEST) }
+                    }
+                    if (mode != 0) main.postDelayed(hideHint, 700)
+                    mode = 0
+                }
+            }
+            return true
         }
     }
 
