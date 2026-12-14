@@ -1,1 +1,1 @@
-Locks the moment you minimize Vault, switch apps or turn the screen off and hides its screen until you unlock again.
+Videos, audio and photos now open inside Vault. Swipe for the next file. Leaving Vault pauses playback and its preview in the recent apps list is black.

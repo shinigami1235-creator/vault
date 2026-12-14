@@ -131,7 +131,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, dp(12), dp(24))
             clipToPadding = false
             adapter = rows
-            setOnItemClickListener { _, _, pos, _ -> open(shown[pos], choose = false) }
+            setOnItemClickListener { _, _, pos, _ -> view(shown[pos]) }
             setOnItemLongClickListener { _, v, pos, _ -> showActions(shown[pos], v); true }
         }
         empty = Ui.text(this, "Nothing here yet. Tap Add or share files to Vault from your gallery.", 15f, Ui.DIM).apply {
@@ -310,6 +310,22 @@ class MainActivity : Activity() {
 
     // ---- opening and file actions ----
 
+    /** Videos, audio and photos open inside Vault. Anything else needs another app, after a warning. */
+    private fun view(e: Entry) {
+        if (!ViewerActivity.canView(e)) { openOutside(e); return }
+        val list = shown.filter { ViewerActivity.canView(it) }
+        startActivity(Intent(this, ViewerActivity::class.java)
+            .putStringArrayListExtra(ViewerActivity.EXTRA_IDS, ArrayList(list.map { it.id }))
+            .putExtra(ViewerActivity.EXTRA_INDEX, list.indexOf(e)))
+    }
+
+    private fun openOutside(e: Entry) {
+        Ui.dialog(this).setTitle("Open in another app?")
+            .setMessage("Vault can't lock or black out another app. Its screen and its preview in the recent apps list will show this file.")
+            .setPositiveButton("Open") { _, _ -> open(e, choose = true) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
     private fun open(e: Entry, choose: Boolean) {
         val uri = try { VaultProvider.linkFor(e) } catch (ex: Exception) { toast("Couldn't open ${e.name}: ${ex.message}"); return }
         val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, e.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -322,13 +338,13 @@ class MainActivity : Activity() {
 
     private fun showActions(e: Entry, anchor: View) {
         PopupMenu(this, anchor, Gravity.END).apply {
-            menu.add("Open with")
+            menu.add("Open in another app")
             menu.add("Rename")
             menu.add("Save a copy")
             menu.add("Delete from vault")
             setOnMenuItemClickListener {
                 when (it.title) {
-                    "Open with" -> open(e, choose = true)
+                    "Open in another app" -> openOutside(e)
                     "Rename" -> rename(e)
                     "Save a copy" -> {
                         saving = e

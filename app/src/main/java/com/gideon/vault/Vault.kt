@@ -41,6 +41,7 @@ object Vault {
     /** A file picker or settings screen opened from the vault may stay open this long without locking it. */
     private const val PICKER_GRACE_MS = 10 * 60_000L
 
+    private lateinit var app: Context
     private lateinit var files: File
     private lateinit var configFile: File
     private lateinit var indexFile: File
@@ -53,6 +54,7 @@ object Vault {
     @Volatile var leaving = Leave.NONE
 
     fun init(ctx: Context) {
+        app = ctx.applicationContext
         files = File(ctx.filesDir, "vault").apply { mkdirs() }
         configFile = File(ctx.filesDir, "config.json")
         indexFile = File(ctx.filesDir, "index.bin")
@@ -205,6 +207,8 @@ object Vault {
     fun checkAutoLock() {
         if (backgroundSince != 0L && SystemClock.elapsedRealtime() - backgroundSince > PICKER_GRACE_MS) lock()
         backgroundSince = 0L
+        // an outside app that was given a file loses it once Vault is back on screen
+        if (leaving == Leave.PLAYER) VaultProvider.revokeAll(app)
         leaving = Leave.NONE
     }
 

@@ -1,11 +1,12 @@
 # Vault
 
-Android app that keeps private files out of the gallery and file manager. Files are encrypted inside the app and open in your usual players without an unlocked copy being written to storage.
+Android app that keeps private files out of the gallery and file manager. Files are encrypted inside the app and videos and photos play inside it without an unlocked copy being written to storage.
 
 - Unlock with a pattern of its own, your fingerprint or the master password if you forget the pattern.
 - Add files with Add or by sharing them to Vault from any app. Vault can then remove the originals.
-- Tap a file to open it in the default app. Hold a file to open it with another app, rename it, save a copy out or delete it.
-- Locks the moment you minimize it, switch apps or turn the screen off and hides its screen. Screenshots of it come out blank.
+- Videos, audio and photos open inside Vault. Swipe left or right for the next file. Other files open in another app after a warning, since Vault can't black out another app's screen.
+- Hold a file to open it in another app, rename it, save a copy out or delete it.
+- Locks the moment you minimize it, switch apps or turn the screen off and pauses any video. Its preview in the recent apps list and its screenshots come out black.
 - Checks this repo's releases for updates.
 
 ## Building
