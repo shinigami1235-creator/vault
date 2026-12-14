@@ -31,11 +31,15 @@ class Entry(val id: String, var name: String, val mime: String, val size: Long, 
 
 class LockedOut(val waitMs: Long) : Exception()
 
+/** Why the app is about to leave the screen. */
+enum class Leave { NONE, PICKER, PLAYER }
+
 object Vault {
     private const val PATTERN_ITER = 150_000
     private const val PASSWORD_ITER = 300_000
     private const val FREE_TRIES = 5
-    const val AUTO_LOCK_MS = 60_000L
+    /** A file picker or settings screen opened from the vault may stay open this long without locking it. */
+    private const val PICKER_GRACE_MS = 10 * 60_000L
 
     private lateinit var files: File
     private lateinit var configFile: File
@@ -46,6 +50,7 @@ object Vault {
         private set
     val entries = mutableListOf<Entry>()
     var backgroundSince = 0L
+    @Volatile var leaving = Leave.NONE
 
     fun init(ctx: Context) {
         files = File(ctx.filesDir, "vault").apply { mkdirs() }
@@ -178,10 +183,29 @@ object Vault {
         entries.clear()
     }
 
+    /** Runs [start] with the reason the app is leaving the screen, so a picker coming back doesn't lock it. */
+    fun leaveFor(why: Leave, start: () -> Unit) {
+        leaving = why
+        try { start() } catch (e: Exception) { leaving = Leave.NONE; throw e }
+    }
+
+    /**
+     * Called when no vault screen is showing any more. Minimizing or turning the screen off locks at once and stops
+     * players from opening the files again. Handing a file to a player locks too while the player keeps that file.
+     */
+    fun onBackground(ctx: Context) {
+        when (leaving) {
+            Leave.PICKER -> backgroundSince = SystemClock.elapsedRealtime()
+            Leave.PLAYER -> lock()
+            Leave.NONE -> { lock(); VaultProvider.revokeAll(ctx) }
+        }
+    }
+
     /** Called when the app comes back to the screen. */
     fun checkAutoLock() {
-        if (backgroundSince != 0L && SystemClock.elapsedRealtime() - backgroundSince > AUTO_LOCK_MS) lock()
+        if (backgroundSince != 0L && SystemClock.elapsedRealtime() - backgroundSince > PICKER_GRACE_MS) lock()
         backgroundSince = 0L
+        leaving = Leave.NONE
     }
 
     // ---- files ----

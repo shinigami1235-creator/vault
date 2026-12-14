@@ -41,6 +41,11 @@ class LockActivity : Activity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (intent.getBooleanExtra(EXTRA_CHANGE_PATTERN, false) && !Vault.isUnlocked) finish()
+    }
+
     override fun onResume() {
         super.onResume()
         if (Vault.isSetUp && !Vault.isUnlocked && !bioTried && Vault.bioEnabled && !intent.getBooleanExtra(EXTRA_CHANGE_PATTERN, false)) {

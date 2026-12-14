@@ -3,7 +3,6 @@ package com.gideon.vault
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
-import android.os.SystemClock
 
 class VaultApp : Application() {
     private var started = 0
@@ -21,7 +20,7 @@ class VaultApp : Application() {
             }
             override fun onActivityStopped(a: Activity) {
                 started--
-                if (started == 0 && !a.isChangingConfigurations) Vault.backgroundSince = SystemClock.elapsedRealtime()
+                if (started == 0 && !a.isChangingConfigurations) Vault.onBackground(this@VaultApp)
             }
             override fun onActivityCreated(a: Activity, b: Bundle?) {}
             override fun onActivityStarted(a: Activity) {}

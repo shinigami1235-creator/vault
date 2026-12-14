@@ -1,1 +1,1 @@
-First version: own pattern, fingerprint, master password, encrypted files that open in your usual apps, updates from GitHub.
+Locks the moment you minimize Vault, switch apps or turn the screen off, and hides its screen until you unlock again.

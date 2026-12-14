@@ -72,6 +72,12 @@ class MainActivity : Activity() {
         if (!Vault.isUnlocked) toLock()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // the vault has just locked if the app left the screen, so blank the list and never show it again
+        if (!Vault.isUnlocked) findViewById<View>(android.R.id.content)?.visibility = View.INVISIBLE
+    }
+
     override fun onResume() {
         super.onResume()
         if (!Vault.isUnlocked) return
@@ -205,7 +211,7 @@ class MainActivity : Activity() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        startActivityForResult(i, REQ_ADD)
+        Vault.leaveFor(Leave.PICKER) { startActivityForResult(i, REQ_ADD) }
     }
 
     @Suppress("DEPRECATION")
@@ -284,7 +290,9 @@ class MainActivity : Activity() {
         notRemoved = failed
         if (media.isNotEmpty()) {
             try {
-                startIntentSenderForResult(MediaStore.createDeleteRequest(contentResolver, media).intentSender, REQ_DELETE_ORIGINALS, null, 0, 0, 0)
+                Vault.leaveFor(Leave.PICKER) {
+                    startIntentSenderForResult(MediaStore.createDeleteRequest(contentResolver, media).intentSender, REQ_DELETE_ORIGINALS, null, 0, 0, 0)
+                }
                 return
             } catch (e: Exception) {
                 notRemoved += media.size
@@ -306,7 +314,7 @@ class MainActivity : Activity() {
         val uri = try { VaultProvider.linkFor(e) } catch (ex: Exception) { toast("Couldn't open ${e.name}: ${ex.message}"); return }
         val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, e.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
-            startActivity(if (choose) Intent.createChooser(i, "Open with") else i)
+            Vault.leaveFor(Leave.PLAYER) { startActivity(if (choose) Intent.createChooser(i, "Open with") else i) }
         } catch (ex: ActivityNotFoundException) {
             toast("No app on this phone opens ${e.badge} files.")
         }
@@ -324,8 +332,10 @@ class MainActivity : Activity() {
                     "Rename" -> rename(e)
                     "Save a copy" -> {
                         saving = e
-                        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                            .setType(e.mime).putExtra(Intent.EXTRA_TITLE, e.name), REQ_SAVE)
+                        Vault.leaveFor(Leave.PICKER) {
+                            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType(e.mime).putExtra(Intent.EXTRA_TITLE, e.name), REQ_SAVE)
+                        }
                     }
                     "Delete from vault" -> Ui.dialog(this@MainActivity).setTitle("Delete ${e.name}?")
                         .setMessage("It will be gone from the vault and can't be recovered.")
@@ -411,7 +421,7 @@ class MainActivity : Activity() {
             setOnMenuItemClickListener {
                 when (it.title) {
                     "Export all to a folder" -> if (Vault.entries.isEmpty()) toast("The vault is empty.")
-                        else startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_EXPORT_ALL)
+                        else Vault.leaveFor(Leave.PICKER) { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_EXPORT_ALL) }
                     "Change pattern" -> startActivity(Intent(this@MainActivity, LockActivity::class.java).putExtra(LockActivity.EXTRA_CHANGE_PATTERN, true))
                     "Change master password" -> changePassword()
                     "Turn off fingerprint" -> { Vault.disableBio(); toast("Fingerprint unlock is off.") }
@@ -488,7 +498,7 @@ class MainActivity : Activity() {
         if (!packageManager.canRequestPackageInstalls()) {
             Ui.dialog(this).setMessage("Android needs your permission for Vault to install its own updates. Turn on \"Allow from this source\" on the next screen, then come back and tap Update again.")
                 .setPositiveButton("Open settings") { _, _ ->
-                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                    Vault.leaveFor(Leave.PICKER) { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
                 }.setNegativeButton("Cancel", null).show()
             return
         }
