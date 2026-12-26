@@ -13,7 +13,8 @@ import java.util.UUID
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 
-class Entry(val id: String, var name: String, val mime: String, val size: Long, val added: Long) {
+/** [origin] is the folder the file came from, such as "DCIM/Camera/", and [taken] its original date in ms. Both are unknown for files added before 1.6. */
+class Entry(val id: String, var name: String, val mime: String, val size: Long, val added: Long, val origin: String? = null, val taken: Long = 0) {
     val kind: String get() = when {
         mime.startsWith("video/") -> "Videos"
         mime.startsWith("image/") -> "Photos"
@@ -220,13 +221,15 @@ object Vault {
         val json = JSONArray(String(VaultCrypto.open(masterKey!!, indexFile.readBytes(), "index".toByteArray())))
         for (i in 0 until json.length()) {
             val o = json.getJSONObject(i)
-            entries += Entry(o.getString("id"), o.getString("name"), o.getString("mime"), o.getLong("size"), o.getLong("added"))
+            entries += Entry(o.getString("id"), o.getString("name"), o.getString("mime"), o.getLong("size"), o.getLong("added"),
+                o.optString("origin").ifEmpty { null }, o.optLong("taken", 0))
         }
     }
 
     @Synchronized fun saveIndex() {
         val json = JSONArray()
-        for (e in entries) json.put(JSONObject().put("id", e.id).put("name", e.name).put("mime", e.mime).put("size", e.size).put("added", e.added))
+        for (e in entries) json.put(JSONObject().put("id", e.id).put("name", e.name).put("mime", e.mime).put("size", e.size).put("added", e.added)
+            .apply { e.origin?.let { put("origin", it) }; if (e.taken > 0) put("taken", e.taken) })
         val tmp = File(indexFile.path + ".tmp")
         tmp.writeBytes(VaultCrypto.seal(masterKey ?: error("locked"), json.toString().toByteArray(), "index".toByteArray()))
         tmp.renameTo(indexFile)
@@ -249,6 +252,7 @@ object Vault {
     /** Encrypts one file into the vault. Runs on a background thread. */
     fun import(ctx: Context, uri: Uri, onProgress: (Long) -> Unit): Entry {
         val (name, mime) = nameAndMime(ctx, uri)
+        val (origin, taken) = runCatching { Restore.originOf(ctx, uri) }.getOrDefault(null to 0L)
         val id = UUID.randomUUID().toString().replace("-", "")
         val tmp = File(files, "$id.tmp")
         val size = try {
@@ -256,7 +260,7 @@ object Vault {
         } catch (e: Exception) {
             tmp.delete(); throw e
         }
-        val e = Entry(id, name, mime, size, System.currentTimeMillis())
+        val e = Entry(id, name, mime, size, System.currentTimeMillis(), origin, taken)
         tmp.renameTo(fileFor(e))
         synchronized(entries) { entries.add(0, e) }
         saveIndex()

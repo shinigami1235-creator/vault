@@ -339,6 +339,7 @@ class MainActivity : Activity() {
     private fun showActions(e: Entry, anchor: View) {
         PopupMenu(this, anchor, Gravity.END).apply {
             menu.add("Share")
+            menu.add("Restore to its folder")
             menu.add("Open in another app")
             menu.add("Rename")
             menu.add("Save a copy")
@@ -346,6 +347,7 @@ class MainActivity : Activity() {
             setOnMenuItemClickListener {
                 when (it.title) {
                     "Share" -> Sharing.share(this@MainActivity, e)
+                    "Restore to its folder" -> restore(e)
                     "Open in another app" -> openOutside(e)
                     "Rename" -> rename(e)
                     "Save a copy" -> {
@@ -363,6 +365,29 @@ class MainActivity : Activity() {
                 true
             }
         }.show()
+    }
+
+    private fun restore(e: Entry) {
+        val to = Restore.target(e)
+        val msg = if (e.origin != null) "It goes back to $to and leaves Vault."
+            else "Vault didn't record where this file came from since it was added before version 1.6. It goes to $to and leaves Vault."
+        Ui.dialog(this).setTitle("Restore ${e.name}?").setMessage(msg)
+            .setPositiveButton("Restore") { _, _ ->
+                val p = Progress("Restoring ${e.name}")
+                work.execute {
+                    val r = runCatching { Restore.restore(this, e) { b -> p.set("Restoring ${e.name}", (b * 100 / maxOf(1, e.size)).toInt()) } }
+                    p.close()
+                    main.post {
+                        refresh()
+                        val folder = r.getOrNull()
+                        toast(when {
+                            folder == null -> "Couldn't restore ${e.name}: ${r.exceptionOrNull()?.message}"
+                            folder == to -> "Restored to $folder."
+                            else -> "Restored to $folder since Android doesn't let apps write to $to."
+                        })
+                    }
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun rename(e: Entry) {

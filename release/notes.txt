@@ -1,1 +1,1 @@
-Share sends a copy of a file to another app while the file stays in Vault. Find it on the viewer's top bar or by holding a file.
+Restore to its folder moves a file out of Vault and back where it came from, with its original date. Files added from now on remember their folder.
