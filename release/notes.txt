@@ -1,1 +1,1 @@
-Video controls: slide left or right to rewind or skip ahead, slide up or down on the right side for volume and on the left side for brightness. Next and previous video are on the play bar.
+Share sends a copy of a file to another app while the file stays in Vault. Find it on the viewer's top bar or by holding a file.

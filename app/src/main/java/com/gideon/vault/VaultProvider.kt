@@ -44,12 +44,12 @@ class VaultProvider : ContentProvider() {
             return "$word.$ext"
         }
 
-        /** Must be called while the vault is unlocked. */
-        fun linkFor(e: Entry): Uri {
+        /** Must be called while the vault is unlocked. A share keeps the real name, an opened file shows a neutral one. */
+        fun linkFor(e: Entry, realName: Boolean = false): Uri {
             val raf = RandomAccessFile(Vault.fileFor(e), "r")
             val header = raf.use { VaultCrypto.readHeader(Vault.masterKey ?: error("locked"), it) }
             val token = UUID.randomUUID().toString().replace("-", "")
-            val name = shownName(e)
+            val name = if (realName) e.name else shownName(e)
             synchronized(shares) {
                 prune()
                 shares[token] = Share(Vault.fileFor(e), header, e.mime, name, SystemClock.elapsedRealtime())

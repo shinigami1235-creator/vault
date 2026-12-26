@@ -41,6 +41,7 @@ class ViewerActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var root: FrameLayout
     private lateinit var title: TextView
+    private lateinit var topBar: android.widget.LinearLayout
     private var ids = listOf<String>()
     private var index = 0
     private var shown = 0 // bumps on every file shown, so a late photo decode for an old file is dropped
@@ -58,10 +59,15 @@ class ViewerActivity : Activity() {
         window.navigationBarColor = 0xFF000000.toInt()
         root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
         title = Ui.text(this, "", 14f, Ui.TEXT).apply {
-            setPadding(48, 36, 48, 36)
-            setBackgroundColor(0x99000000.toInt())
+            setPadding(48, 36, 24, 36)
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+        }
+        topBar = android.widget.LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0x99000000.toInt())
+            addView(title, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Ui.flatButton(this@ViewerActivity, "Share") { entry()?.let { e -> runCatching { player?.pause() }; Sharing.share(this@ViewerActivity, e) } })
         }
         setContentView(root)
         ids = intent.getStringArrayListExtra(EXTRA_IDS) ?: arrayListOf()
@@ -123,7 +129,7 @@ class ViewerActivity : Activity() {
             e.mime.startsWith("image/") -> showPhoto(r)
             else -> showMedia(e, r)
         }
-        root.addView(title, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        root.addView(topBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
     }
 
     private fun message(s: String) {
@@ -133,7 +139,7 @@ class ViewerActivity : Activity() {
     }
 
     private fun toggleTitle() {
-        title.visibility = if (title.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        topBar.visibility = if (topBar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
     }
 
     // ---- photos ----
@@ -157,7 +163,7 @@ class ViewerActivity : Activity() {
             main.post {
                 if (ticket != shown || isFinishing) return@post
                 root.removeView(spinner)
-                val d = result.getOrNull() ?: run { message("Couldn't show this photo: ${result.exceptionOrNull()?.message}"); root.addView(title); return@post }
+                val d = result.getOrNull() ?: run { message("Couldn't show this photo: ${result.exceptionOrNull()?.message}"); root.addView(topBar); return@post }
                 val v = ZoomImageView(this).apply {
                     setImageDrawable(d)
                     onSwipe = { go(it) }

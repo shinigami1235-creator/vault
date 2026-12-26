@@ -338,12 +338,14 @@ class MainActivity : Activity() {
 
     private fun showActions(e: Entry, anchor: View) {
         PopupMenu(this, anchor, Gravity.END).apply {
+            menu.add("Share")
             menu.add("Open in another app")
             menu.add("Rename")
             menu.add("Save a copy")
             menu.add("Delete from vault")
             setOnMenuItemClickListener {
                 when (it.title) {
+                    "Share" -> Sharing.share(this@MainActivity, e)
                     "Open in another app" -> openOutside(e)
                     "Rename" -> rename(e)
                     "Save a copy" -> {
